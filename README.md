@@ -23,22 +23,21 @@ The confounding is quadratic in $W_1$, so a logistic model that is linear in $W$
 
 ![Predictive sequences of nanoTabPFN and the logistic regression](results/jellyfish.png)
 
+The solid black lines show the average over the sequences, and the dashed lines show the initial fit. If the martingale property held, the average would stay close to the dashed line.
+
 Under nanoTabPFN, $\theta(0)$ drifts upwards and $\theta(1)$ drifts downwards. The average treatment
-effect $\theta(1) - \theta(0)$ falls from 0.186 to 0.092 on average, and it decreases in all 48
+effect $\theta(1) - \theta(0)$ falls from 0.246 to 0.148 on average, and it decreases in all 48
 sequences. This suggests that nanoTabPFN violates the martingale property. In contrast, the average
 effect under the logistic regression hardly changes (0.521 to 0.514). However, its estimates are far
 from the truth, as the model is misspecified.
 
-Note that this is a single dataset, and that the current weights are from 500 pretraining steps instead
-of the original 2500. We have not yet assessed whether the drift persists after full pretraining. We
-also plan to compare the original nanoTabPFN with a light modification [need to specify details].
 
 ## Usage
 
 ```
 pip install numpy scipy torch schedulefree h5py scikit-learn matplotlib
 curl -L -o data/300k_150x5_2.h5 "https://ndownloader.figshare.com/files/58932628?private_link=63fc1ada93e42e388e63"
-python train.py --steps 500    # the original setting is 2500 steps
+python train.py                # 2500 steps, as in the original
 python jellyfish.py            # --plot-only redraws the figure from the saved sequences
 ```
 

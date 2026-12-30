@@ -23,10 +23,6 @@ def _theta(prob, rows, n):
     return np.einsum("bxi,bi->bx", prob, counts / counts.sum(axis=1, keepdims=True))
 
 
-def _targets(T, checkpoints):
-    return sorted({0, T, *(t for t in checkpoints if t < T)})
-
-
 @torch.no_grad()
 def predict_proba(model, z_context, y_context, z_test):
     """P(Y = 1 | z_test, context) under nanoTabPFN for a batch of contexts.
@@ -41,16 +37,13 @@ def predict_proba(model, z_context, y_context, z_test):
     return torch.softmax(logits, dim=-1)[..., 1].cpu().numpy()
 
 
-def mp_nanotabpfn(model, y, x, w, rows, rng, growth=0.05, checkpoints=()):
+def mp_nanotabpfn(model, y, x, w, rows, rng, every=1):
     """Martingale posterior with nanoTabPFN, whose context grows with the imputed observations.
 
     rows: resampled rows of (x, w) from resample_rows, shape (B, T).
-    growth: number of outcomes drawn per model evaluation, relative to the current sample size.
-        0 gives the exact one-step-ahead scheme. A small positive value draws a few outcomes
-        from the same predictive before updating it, which is much faster.
-    checkpoints: numbers of imputed observations after which theta is also evaluated.
+    every: theta is evaluated after every so many imputed observations, starting from 0.
 
-    Returns {number of imputed observations: draws of (theta(0), theta(1)), shape (B, 2)}.
+    Returns the paths of (theta(0), theta(1)), shape (1 + T // every, B, 2).
     """
     n, (B, T) = len(y), rows.shape
     z = np.column_stack((x, w))
@@ -58,21 +51,19 @@ def mp_nanotabpfn(model, y, x, w, rows, rng, growth=0.05, checkpoints=()):
     y_ctx = np.concatenate((np.repeat(y[None], B, axis=0), np.zeros((B, T))), axis=1)
     z_eval = np.concatenate([np.column_stack((np.full(n, a), w)) for a in (0, 1)])
 
-    def theta(t, b):  # b: number of sequences to evaluate
+    def theta(t):
+        b = B if t > 0 else 1  # all sequences start from the same context
         prob = predict_proba(model, z_ctx[:b, :n + t], y_ctx[:b, :n + t], np.repeat(z_eval[None], b, axis=0))
         return _theta(np.broadcast_to(prob.reshape(b, 2, n), (B, 2, n)), rows[:, :t], n)
 
-    out = {0: theta(0, 1)}  # all sequences start from the same context
-    t = 0
-    for target in _targets(T, checkpoints)[1:]:
-        while t < target:
-            i = n + t
-            k = min(max(1, int(growth * i)), target - t)
-            prob = predict_proba(model, z_ctx[:, :i], y_ctx[:, :i], z_ctx[:, i:i + k])
-            y_ctx[:, i:i + k] = rng.uniform(size=prob.shape) < prob
-            t += k
-        out[t] = theta(t, B)
-    return out
+    out = [theta(0)]
+    for t in range(1, T + 1):
+        i = n + t - 1  # position of the new observation
+        prob = predict_proba(model, z_ctx[:, :i], y_ctx[:, :i], z_ctx[:, i:i + 1])
+        y_ctx[:, i:i + 1] = rng.uniform(size=prob.shape) < prob
+        if t % every == 0:
+            out.append(theta(t))
+    return np.stack(out)
 
 
 def fit_logistic(y, d, penalty, tol=1e-10, max_iter=100):
@@ -88,7 +79,7 @@ def fit_logistic(y, d, penalty, tol=1e-10, max_iter=100):
     raise RuntimeError("logistic regression did not converge")
 
 
-def mp_logistic(y, x, w, rows, rng, checkpoints=(), ridge=0.01):
+def mp_logistic(y, x, w, rows, rng, every=1, ridge=0.01):
     """Martingale posterior with a recursive logistic regression of y on (1, x, w).
 
     Starting from the maximum likelihood estimate, the parameter follows the natural gradient,
@@ -109,8 +100,7 @@ def mp_logistic(y, x, w, rows, rng, checkpoints=(), ridge=0.01):
     def theta(t):
         return _theta(expit(np.einsum("xij,bj->bxi", d_eval, psi)), rows[:, :t], n)
 
-    targets = _targets(T, checkpoints)
-    out = {0: theta(0)}
+    out = [theta(0)]
     for t in range(1, T + 1):
         d_new = d[rows[:, t - 1]]
         p_new = expit((d_new * psi).sum(axis=1))
@@ -120,6 +110,6 @@ def mp_logistic(y, x, w, rows, rng, checkpoints=(), ridge=0.01):
         # info / n is the information per observation
         step = np.linalg.solve(info / n, (d_new * (y_new - p_new)[:, None])[..., None])[..., 0]
         psi = psi + step / (n + t)
-        if t in targets:
-            out[t] = theta(t)
-    return out
+        if t % every == 0:
+            out.append(theta(t))
+    return np.stack(out)

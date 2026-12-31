@@ -1,0 +1,330 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+% -----------------------------------------------------------------------------
+% Packages (standard TeX Live / TinyTeX packages only)
+% -----------------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{xcolor}
+
+% -----------------------------------------------------------------------------
+% Color Palette (harmonised with jellyfish.py)
+% -----------------------------------------------------------------------------
+\definecolor{Ink}{HTML}{191919}
+\definecolor{Muted}{HTML}{5C6370}
+\definecolor{LightBg}{HTML}{F5F7FA}
+\definecolor{RuleGray}{HTML}{D8DEE9}
+\definecolor{PfnBlue}{HTML}{257DE0}
+\definecolor{LogOrange}{HTML}{F47230}
+\definecolor{LamHalf}{HTML}{1A9B76}
+\definecolor{LamOne}{HTML}{8A4FD0}
+
+% -----------------------------------------------------------------------------
+% Clean, Modern Minimalist Beamer Styling
+% -----------------------------------------------------------------------------
+\usetheme{default}
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=0.75cm, text margin right=0.75cm}
+
+\setbeamercolor{normal text}{fg=Ink, bg=white}
+\setbeamercolor{structure}{fg=PfnBlue}
+\setbeamercolor{frametitle}{fg=Ink, bg=white}
+\setbeamercolor{title}{fg=Ink}
+\setbeamercolor{subtitle}{fg=PfnBlue}
+\setbeamercolor{author}{fg=Ink}
+\setbeamercolor{date}{fg=Muted}
+\setbeamercolor{item}{fg=PfnBlue}
+\setbeamercolor{subitem}{fg=Muted}
+
+\setbeamerfont{title}{size=\LARGE, series=\bfseries}
+\setbeamerfont{subtitle}{size=\large, series=\mdseries}
+\setbeamerfont{frametitle}{size=\Large, series=\bfseries}
+\setbeamerfont{author}{size=\normalsize}
+\setbeamerfont{date}{size=\small}
+
+% Frametitle with subtle bottom rule
+\setbeamertemplate{frametitle}{%
+  \vspace{0.3cm}%
+  \insertframetitle%
+  \ifx\insertframesubtitle\@empty\else%
+    \par{\usebeamerfont{framesubtitle}\color{Muted}\small\insertframesubtitle}%
+  \fi%
+  \vspace{0.1cm}%
+  \hrule height 0.7pt \relax%
+  \vspace{0.08cm}%
+}
+
+% Minimalist footer (hidden on title slide)
+\setbeamertemplate{footline}{%
+  \ifnum\value{framenumber}>1
+    \leavevmode%
+    \hbox{%
+      \begin{beamercolorbox}[wd=0.75\paperwidth,ht=2.2ex,dp=1.0ex,leftskip=0.75cm]{footline}%
+        \scriptsize\color{Muted}AdventTabPFN -- Door 22 \quad|\quad Causal Martingale Posteriors with nanoTabPFN
+      \end{beamercolorbox}%
+      \begin{beamercolorbox}[wd=0.25\paperwidth,ht=2.2ex,dp=1.0ex,right,rightskip=0.75cm]{footline}%
+        \scriptsize\color{Muted}\insertframenumber\,/\,\inserttotalframenumber
+      \end{beamercolorbox}%
+    }%
+    \vspace{0.08cm}%
+  \fi
+}
+
+% Subtle callout box helper
+\newcommand{\callout}[2][PfnBlue]{%
+  \noindent\begin{tikzpicture}
+    \node[
+      fill=LightBg,
+      rounded corners=2.5pt,
+      inner xsep=9pt,
+      inner ysep=6pt,
+      text width=\linewidth-21pt,
+      align=left
+    ] (box) {\raggedright #2\par};
+    \fill[#1, rounded corners=1pt]
+      ([xshift=0pt]box.north west) rectangle ([xshift=3pt]box.south west);
+  \end{tikzpicture}%
+}
+
+% Clean bullet markers
+\setbeamertemplate{itemize item}{\scriptsize\raise1.25pt\hbox{\donotcoloroutermaths$\blacktriangleright$}}
+\setbeamertemplate{itemize subitem}{\scriptsize\raise1.25pt\hbox{--}}
+
+% -----------------------------------------------------------------------------
+% Metadata
+% -----------------------------------------------------------------------------
+\title{Causal Martingale Posteriors with nanoTabPFN}
+\subtitle{Testing and Penalising Martingale Drift in In-Context Predictions}
+\author{Gregor Steiner}
+\date{AdventTabPFN -- Door 22 \;\textbar\; December 2026}
+
+% =============================================================================
+\begin{document}
+
+% -----------------------------------------------------------------------------
+% SLIDE 1: Title (~10-15s)
+% Speaker note:
+%   "Hi everyone. For Door 22 of AdventTabPFN, I looked at whether nanoTabPFN
+%   satisfies the martingale property needed for martingale posteriors, and
+%   whether penalising drift in the loss function helps."
+% -----------------------------------------------------------------------------
+\begin{frame}[plain]
+  \vspace{1.2cm}
+  {\small\bfseries\color{PfnBlue} ADVENTTABPFN \;\textbullet\; DOOR 22}
+  \vspace{0.35cm}
+
+  {\usebeamerfont{title}\color{Ink}\inserttitle\par}
+  \vspace{0.25cm}
+  {\usebeamerfont{subtitle}\color{Muted}\insertsubtitle\par}
+
+  \vspace{0.5cm}
+  {\color{PfnBlue}\rule{3.2cm}{1.6pt}}
+  \vspace{0.7cm}
+
+  {\normalsize\color{Ink}\insertauthor\par}
+  \vspace{0.1cm}
+  {\small\color{Muted}December 2026\par}
+
+  \vfill
+  \begin{flushright}
+    \scriptsize\color{Muted}
+    Inspired by Steiner \& Steel (2026) \;\textbar\; Built on nanoTabPFN (Pfefferle et al., 2025)
+  \end{flushright}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+% SLIDE 2: Martingale Posteriors & The Martingale Property (~35s)
+% Speaker note:
+%   "In a martingale posterior, instead of specifying a prior and likelihood,
+%   you start from the observed data and repeatedly draw future observations
+%   from a predictive rule, updating the predictive after every step. You then
+%   evaluate your quantity of interest along these simulated paths. Here I look
+%   at a causal setting -- estimating the average treatment effect -- using
+%   nanoTabPFN as the predictive rule. Crucially, this requires the predictive
+%   sequence to be a martingale: in expectation, adding simulated data must not
+%   push predictions away from the initial fit. I test this on two simulated
+%   confounding designs, one linear and one non-linear."
+% -----------------------------------------------------------------------------
+\begin{frame}{Martingale Posteriors \& The Martingale Property}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      {\small\textbf{Martingale Posteriors}\par}
+      \vspace{0.08cm}
+      {\setbeamerfont{itemize/enumerate body}{size=\small}%
+      \begin{enumerate}
+        \setlength{\itemsep}{6pt}
+        \item Start from observed data $\mathcal{D}_0$.
+        \item Repeatedly draw new data from the predictive $\hat{p}$ and update it.
+        \item Evaluate target functional across $B$ forward paths.
+      \end{enumerate}}
+
+      \vspace{0.35cm}
+      \callout[Muted]{%
+        {\small\textbf{Here: Causal ATE} {\scriptsize\color{Muted}(Steiner \& Steel, 2026)}\par}\vspace{3pt}
+        {\footnotesize Resample $(X, W)$ via Bayesian bootstrap, draw binary $Y \sim \hat{p}(\cdot \mid X, W)$, and track the ATE $\theta(1) - \theta(0) = \mathbb{E}\left[Y(1) - Y(0)\right]$.\par}
+      }
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \callout[PfnBlue]{%
+        {\small\textbf{\color{PfnBlue}Martingale Property}\par}\vspace{3pt}
+        {\centering\normalsize$\mathbb{E}\!\left[\hat{p}_{t+1}(y \mid z) \mid \mathcal{D}_t\right] = \hat{p}_t(y \mid z)$\par}\vspace{4pt}
+        {\footnotesize $\Rightarrow$ No drift!\\[3pt]
+        \textbf{Question:} Does nanoTabPFN satisfy this?\par}
+      }
+
+      \vspace{0.18cm}
+      \callout[Muted]{%
+        {\small\textbf{Simulation Setup}\par}\vspace{3pt}
+        {\footnotesize
+          Two binary-outcome designs ($n=200$, $48$ paths $\times$ $200$ steps):
+          \begin{itemize}
+            \setlength{\itemsep}{2pt}
+            \item \textbf{Linear} confounding (logistic well-specified)
+            \item \textbf{Non-linear} confounding (linear logistic misspecified)
+          \end{itemize}\par
+        }
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+% SLIDE 3: Original nanoTabPFN Violates the Martingale Property (~40s)
+% Speaker note:
+%   "Here are the 48 predictive sequences for recursive logistic regression on
+%   top and the pretrained nanoTabPFN below. If the martingale property holds,
+%   the solid black mean line should track the dashed initial fit. Logistic
+%   regression stays completely flat in both designs -- even in the non-linear
+%   design where it is badly misspecified. In contrast, nanoTabPFN drifts
+%   steadily downward in both designs, clearly violating the martingale property.
+%   Notice also that nanoTabPFN handles non-linear confounding much better than
+%   linear logistic, but ending right on the dotted true value is only because
+%   its initially high estimate drifts downwards."
+% -----------------------------------------------------------------------------
+\begin{frame}{Original nanoTabPFN Violates the Martingale Property}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.66\textwidth}
+      \vspace{-0.15cm}
+      \centering
+      \includegraphics[width=\linewidth]{fig_baseline.pdf}
+    \end{column}
+
+    \begin{column}{0.31\textwidth}
+      {\setbeamerfont{itemize/enumerate body}{size=\footnotesize}%
+      \setlength{\leftmargini}{1.0em}%
+      {\small\textbf{\color{LogOrange}Recursive Logistic}\par}\vspace{-0.08cm}
+      \begin{itemize}
+        \setlength{\itemsep}{2pt}
+        \item Mean stays flat.
+        \item \textbf{Martingale holds} (even when misspecified).
+      \end{itemize}
+
+      \vspace{0.18cm}
+      {\small\textbf{\color{PfnBlue}Original nanoTabPFN}\par}\vspace{-0.08cm}
+      \begin{itemize}
+        \setlength{\itemsep}{2pt}
+        \item Steady \textbf{downward drift} in both designs.
+        \item Clearly \textbf{violates} the martingale property.
+      \end{itemize}}
+
+      \vspace{0.2cm}
+      \callout[Muted]{%
+        {\scriptsize\textbf{Non-linear truth:} captures non-linear confounding, but hitting truth is accidental (bias + drift).\par}
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+% SLIDE 4: Penalising One-Step Martingale Drift & Results (~55s)
+% Speaker note:
+%   "So the one change I made to training was to add a penalty on the one-step
+%   martingale drift to the cross-entropy loss. Given a context of size n, we
+%   take one held-out row with predicted probability pi and run two extra forward
+%   passes appending it with outcome 1 or 0. The pi-weighted average of the
+%   updated predictions minus the original prediction is the one-step drift --
+%   which is zero for a martingale -- and we scale by n since one observation
+%   shifts predictions by roughly 1/n. Starting from the pretrained weights, I
+%   fine-tuned for 300 extra steps with lambda = 0.5 and lambda = 1. As the plots
+%   on the right show, lambda = 0.5 barely changes the drift; lambda = 1 makes the
+%   trajectories slightly flatter, so it helps a little, but clear downward drift
+%   remains in both designs."
+% -----------------------------------------------------------------------------
+\begin{frame}{Penalising One-Step Martingale Drift \& Results}
+  \vspace{-0.1cm}
+  \callout[LamOne]{%
+    \centering\small
+    $\displaystyle
+      \mathcal{L} \;=\; \mathcal{L}_{\mathrm{CE}} \;+\; \lambda \, \overline{\left(n \cdot \mathrm{drift}\right)^2}
+      \qquad\text{with}\qquad
+      \mathrm{drift}_j \;=\; \pi\,\hat{p}_{n+1}^{(1)}(z_j) + (1-\pi)\,\hat{p}_{n+1}^{(0)}(z_j) - \hat{p}_n(z_j)
+    $
+  }
+
+  \vspace{0.2cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.40\textwidth}
+      {\setbeamerfont{itemize/enumerate body}{size=\footnotesize}%
+      \setlength{\leftmargini}{1.0em}%
+      {\small\textbf{Drift Penalty \& Fine-Tuning}\par}\vspace{-0.05cm}
+      \begin{itemize}
+        \setlength{\itemsep}{2pt}
+        \item Append one held-out row with $y \in \{0, 1\}$, weighted by $\pi = \hat{p}_n(z_{n+1})$ (2 extra forward passes).
+        \item Scale by $n$ since one row shifts $\hat{p}$ by $\mathcal{O}(1/n)$.
+        \item Fine-tune pretrained weights for \textbf{300 steps} on fresh prior tables.
+      \end{itemize}
+
+      \vspace{0.1cm}
+      {\small\textbf{Results}\par}\vspace{-0.05cm}
+      \begin{itemize}
+        \setlength{\itemsep}{2pt}
+        \item {\color{LamHalf}\textbf{$\lambda = 0.5$}}: virtually unchanged.
+        \item {\color{LamOne}\textbf{$\lambda = 1$}}: slightly flatter, but downward drift persists.
+      \end{itemize}}
+    \end{column}
+
+    \begin{column}{0.57\textwidth}
+      \vspace{-0.1cm}
+      \centering
+      \includegraphics[width=\linewidth]{fig_finetuned.pdf}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+% SLIDE 5: Takeaways (~20s)
+% Speaker note:
+%   "To wrap up: pretrained nanoTabPFN does not satisfy the martingale property
+%   -- its forward ATE sequences drift steadily downward. Penalising the one-step
+%   drift during fine-tuning helps slightly, but some drift persists and
+%   predictive performance suffers. Thanks for watching!"
+% -----------------------------------------------------------------------------
+\begin{frame}{Takeaways}
+  \vspace{0.35cm}
+  \begin{enumerate}\normalsize
+    \setlength{\itemsep}{18pt}
+    \item \textbf{nanoTabPFN violates the martingale property}\\[2pt]
+      {\small\color{Muted} Forward ATE sequences drift steadily downward.}
+
+    \item \textbf{One-step drift fine-tuning helps only slightly}\\[2pt]
+      {\small\color{Muted} Penalising the drift helps, but some drift persists and the performance suffers.}
+  \end{enumerate}
+
+  \vfill
+  \hrule height 0.5pt \relax
+  \vspace{0.15cm}
+  {\scriptsize\color{Muted}
+    \textbf{References:}
+    Steiner \& Steel (2026), \textit{arXiv:2607.24143} \;\textbar\;
+    Pfefferle et al.\ (2025), \textit{nanoTabPFN}, \textit{arXiv:2511.03634}
+  }
+\end{frame}
+
+\end{document}
